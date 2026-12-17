@@ -1,0 +1,38 @@
+name: Feature Request
+description: Propose a new backend capability, resilience improvement, or documentation enhancement.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Target component
+      options:
+        - Platform / Cross-cutting
+        - EUREKA-SERVICE
+        - API-GATEWAY-SERVICE
+        - AUTH-SERVICE
+        - CORE-SERVICE
+        - NOTIFICATION-SERVICE
+        - Infrastructure / Observability
+        - Interactive Docs Website (docs/)
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What engineering problem or user need does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Outline API/event/schema changes, trade-offs, and failure handling.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered

@@ -1,0 +1,39 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+
+# Maven & Java build outputs
+target/
+**/target/
+build/
+**/build/
+*.class
+*.jar
+*.war
+*.ear
+hs_err_pid*
+
+# Logs & runtime PIDs
+logs/
+*.log
+.service-pids.json
+
+# IDEs, local upgrade hooks & OS files
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.github/modernize/
+project_notes/
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+node_modules/

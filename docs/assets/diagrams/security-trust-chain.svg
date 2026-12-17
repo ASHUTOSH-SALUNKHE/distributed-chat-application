@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 250" width="1200" height="250" role="img" aria-label="Zero-Trust Security Chain">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="1200" y2="250" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#070B14"/><stop offset="1" stop-color="#0D1426"/>
+    </linearGradient>
+    <marker id="arr3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399"/>
+    </marker>
+    <style>
+      .h { font: 700 17px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #F8FAFC; }
+      .l { font: 700 10px "JetBrains Mono", ui-monospace, monospace; fill: #34D399; }
+      .n { font: 700 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #F1F5F9; }
+      .d { font: 400 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #94A3B8; }
+    </style>
+  </defs>
+  <rect width="1200" height="250" rx="16" fill="url(#bg3)"/>
+  <rect x="1" y="1" width="1198" height="248" rx="15" stroke="#1E293B" stroke-width="2" fill="none"/>
+  <text x="36" y="40" class="h">Defense-in-Depth Zero-Trust Security Boundary</text>
+
+  <g transform="translate(36, 68)">
+    <rect width="198" height="140" rx="10" fill="#111C33" stroke="#334155"/>
+    <text x="14" y="24" class="l">LAYER 1 · NGINX</text>
+    <text x="14" y="48" class="n">Edge Reverse Proxy</text>
+    <text x="14" y="70" class="d">• server_tokens off</text>
+    <text x="14" y="88" class="d">• nosniff · DENY · no-referrer</text>
+    <text x="14" y="106" class="d">• limit_req 30r/s (burst 60)</text>
+    <text x="14" y="124" class="d">• WebSocket Upgrade headers</text>
+  </g>
+  <g transform="translate(264, 68)">
+    <rect width="222" height="140" rx="10" fill="#13203A" stroke="#38BDF8" stroke-opacity="0.8"/>
+    <text x="14" y="24" class="l" fill="#38BDF8">LAYER 2 · API GATEWAY</text>
+    <text x="14" y="48" class="n">GatewayAuthFilter</text>
+    <text x="14" y="70" class="d">• Path traversal rejection (400)</text>
+    <text x="14" y="88" class="d">• Strip 6 spoofable headers</text>
+    <text x="14" y="106" class="d">• JWT iss/aud/type/jti/UUID</text>
+    <text x="14" y="124" class="d">• Redis blacklist (fail-closed)</text>
+  </g>
+  <g transform="translate(516, 68)">
+    <rect width="212" height="140" rx="10" fill="#111C33" stroke="#818CF8" stroke-opacity="0.75"/>
+    <text x="14" y="24" class="l" fill="#818CF8">LAYER 3 · HEADER HANDOFF</text>
+    <text x="14" y="48" class="n">Trusted Internal Headers</text>
+    <text x="14" y="70" class="d">• X-Gateway-Internal-Secret</text>
+    <text x="14" y="88" class="d">• X-User-Id · X-User-Email</text>
+    <text x="14" y="106" class="d">• X-User-Role · X-Correlation-Id</text>
+    <text x="14" y="124" class="d">• WS access_token stripped</text>
+  </g>
+  <g transform="translate(758, 68)">
+    <rect width="198" height="140" rx="10" fill="#102334" stroke="#34D399" stroke-opacity="0.8"/>
+    <text x="14" y="24" class="l">LAYER 4 · SERVICE FILTER</text>
+    <text x="14" y="48" class="n">InternalGatewayFilter</text>
+    <text x="14" y="70" class="d">• MessageDigest.isEqual()</text>
+    <text x="14" y="88" class="d">• Direct access → 403 JSON</text>
+    <text x="14" y="106" class="d">• UserContext ThreadLocal</text>
+    <text x="14" y="124" class="d">• Always cleared in finally{}</text>
+  </g>
+  <g transform="translate(986, 68)">
+    <rect width="178" height="140" rx="10" fill="#111C33" stroke="#2DD4BF" stroke-opacity="0.75"/>
+    <text x="14" y="24" class="l" fill="#2DD4BF">LAYER 5 · DOMAIN ACL</text>
+    <text x="14" y="48" class="n">STOMP &amp; Service Checks</text>
+    <text x="14" y="70" class="d">• WS handshake secret</text>
+    <text x="14" y="88" class="d">• SUBSCRIBE participant</text>
+    <text x="14" y="106" class="d">• SEND /app/* only</text>
+    <text x="14" y="124" class="d">• Recipient-only READ</text>
+  </g>
+
+  <line x1="234" y1="138" x2="262" y2="138" stroke="#34D399" stroke-width="1.8" marker-end="url(#arr3)"/>
+  <line x1="486" y1="138" x2="514" y2="138" stroke="#34D399" stroke-width="1.8" marker-end="url(#arr3)"/>
+  <line x1="728" y1="138" x2="756" y2="138" stroke="#34D399" stroke-width="1.8" marker-end="url(#arr3)"/>
+  <line x1="956" y1="138" x2="984" y2="138" stroke="#34D399" stroke-width="1.8" marker-end="url(#arr3)"/>
+</svg>

@@ -1,0 +1,42 @@
+spring:
+  config:
+    import:
+      - optional:file:src/main/resources/application.yml
+      - optional:file:API-GATEWAY-SERVICE/src/main/resources/application.yml
+
+  jwt:
+    secret: "7f4e9b2c8d1a6f3e5b0c9d8a7e6f5c4b3a2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f"
+
+gateway:
+  internal-secret: "test-gateway-internal-secret-for-unit-and-context-tests-2026"
+
+security:
+  blacklist:
+    enabled: false
+    fail-closed: true
+
+eureka:
+  client:
+    enabled: false
+    register-with-eureka: false
+    fetch-registry: false
+
+management:
+  health:
+    redis:
+      enabled: false
+  opentelemetry:
+    enabled: false
+  tracing:
+    export:
+      enabled: false
+      otlp:
+        enabled: false
+  logging:
+    export:
+      otlp:
+        enabled: false
+  otlp:
+    metrics:
+      export:
+        enabled: false

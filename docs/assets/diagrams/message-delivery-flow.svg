@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Real-Time Message Delivery Flow">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1200" y2="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#070B14"/><stop offset="1" stop-color="#0D1426"/>
+    </linearGradient>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <style>
+      .h { font: 700 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #F8FAFC; }
+      .s { font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #94A3B8; }
+      .n { font: 700 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #F1F5F9; }
+      .d { font: 400 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #94A3B8; }
+      .step { font: 700 10px "JetBrains Mono", ui-monospace, monospace; fill: #38BDF8; }
+    </style>
+  </defs>
+  <rect width="1200" height="320" rx="16" fill="url(#bg2)"/>
+  <rect x="1" y="1" width="1198" height="318" rx="15" stroke="#1E293B" stroke-width="2" fill="none"/>
+  <text x="36" y="42" class="h">End-to-End Real-Time Message Delivery (STOMP + Polyglot Persistence + Kafka Fan-out)</text>
+  <text x="36" y="62" class="s">Zero sticky sessions: every CORE-SERVICE instance joins chat-messages with a unique UUID consumer group; NOTIFICATION-SERVICE uses a shared competing group.</text>
+
+  <!-- Step boxes row -->
+  <g transform="translate(36, 98)">
+    <rect width="144" height="92" rx="10" fill="#111C33" stroke="#38BDF8" stroke-opacity="0.7"/>
+    <text x="12" y="22" class="step">01 · SEND</text>
+    <text x="12" y="44" class="n">Sender Client</text>
+    <text x="12" y="62" class="d">STOMP /app/chat.send</text>
+    <text x="12" y="76" class="d">+ idempotencyKey</text>
+  </g>
+  <g transform="translate(204, 98)">
+    <rect width="154" height="92" rx="10" fill="#111C33" stroke="#60A5FA" stroke-opacity="0.7"/>
+    <text x="12" y="22" class="step">02 · AUTH + ACL</text>
+    <text x="12" y="44" class="n">Gateway → Core A</text>
+    <text x="12" y="62" class="d">JWT + Redis checked</text>
+    <text x="12" y="76" class="d">Secret + Principal set</text>
+  </g>
+  <g transform="translate(382, 98)">
+    <rect width="160" height="92" rx="10" fill="#111C33" stroke="#60A5FA" stroke-opacity="0.7"/>
+    <text x="12" y="22" class="step">03 · IDEMPOTENCY</text>
+    <text x="12" y="44" class="n">PostgreSQL</text>
+    <text x="12" y="62" class="d">INSERT ON CONFLICT</text>
+    <text x="12" y="76" class="d">(sender, key) claim</text>
+  </g>
+  <g transform="translate(566, 98)">
+    <rect width="162" height="92" rx="10" fill="#0F2229" stroke="#2DD4BF" stroke-opacity="0.8"/>
+    <text x="12" y="22" class="step">04 · PERSIST</text>
+    <text x="12" y="44" class="n">Cassandra + PG</text>
+    <text x="12" y="62" class="d">Save msg row in chat_core</text>
+    <text x="12" y="76" class="d">Update preview + unread++</text>
+  </g>
+  <g transform="translate(752, 98)">
+    <rect width="174" height="92" rx="10" fill="#141B2D" stroke="#A78BFA" stroke-opacity="0.85"/>
+    <text x="12" y="22" class="step">05 · AFTER COMMIT</text>
+    <text x="12" y="44" class="n">Kafka: chat-messages</text>
+    <text x="12" y="62" class="d">Key = conversationId</text>
+    <text x="12" y="76" class="d">3 partitions · async</text>
+  </g>
+  <g transform="translate(950, 98)">
+    <rect width="212" height="92" rx="10" fill="#102334" stroke="#34D399" stroke-opacity="0.85"/>
+    <text x="12" y="22" class="step">06 · FAN-OUT &amp; PUSH</text>
+    <text x="12" y="44" class="n">Core A/B/C → Recipient</text>
+    <text x="12" y="62" class="d">/topic/conversations/{id}</text>
+    <text x="12" y="76" class="d">/user/queue/messages</text>
+  </g>
+
+  <!-- Arrows -->
+  <line x1="180" y1="144" x2="202" y2="144" stroke="#38BDF8" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="358" y1="144" x2="380" y2="144" stroke="#38BDF8" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="542" y1="144" x2="564" y2="144" stroke="#38BDF8" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="728" y1="144" x2="750" y2="144" stroke="#38BDF8" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="926" y1="144" x2="948" y2="144" stroke="#38BDF8" stroke-width="1.8" marker-end="url(#arr)"/>
+
+  <!-- Async branch to Notification -->
+  <path d="M 839 190 L 839 246 L 948 246" fill="none" stroke="#FBBF24" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arr)"/>
+  <rect x="950" y="214" width="212" height="64" rx="10" fill="#1C1917" stroke="#FBBF24" stroke-opacity="0.7"/>
+  <text x="962" y="238" class="step" fill="#FBBF24">ASYNC BRANCH</text>
+  <text x="962" y="256" class="n">NOTIFICATION-SERVICE</text>
+  <text x="962" y="270" class="d">Dedupe → SMTP / Mailpit (.DLT on fail)</text>
+
+  <!-- Sender ACK note -->
+  <rect x="36" y="222" width="440" height="52" rx="8" fill="#0B1324" stroke="#1E293B"/>
+  <text x="52" y="244" class="step">SENDER ACK</text>
+  <text x="52" y="261" class="d">@SendToUser("/queue/message-sent") returns immediately after persist (does not block on Kafka).</text>
+  <rect x="496" y="222" width="320" height="52" rx="8" fill="#0B1324" stroke="#1E293B"/>
+  <text x="512" y="244" class="step" fill="#FB7185">FALLBACK</text>
+  <text x="512" y="261" class="d">On Kafka publish failure, broadcasts locally via virtual thread.</text>
+</svg>

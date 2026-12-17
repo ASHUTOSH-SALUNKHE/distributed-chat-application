@@ -1,0 +1,87 @@
+spring:
+  application:
+    name: AUTH-SERVICE
+
+  mail:
+    host: localhost
+    port: 1025
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 3000ms
+
+  datasource:
+    url: jdbc:h2:mem:authdb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+  flyway:
+    enabled: true
+    locations: classpath:db/h2
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+
+  jwt:
+    secret: "7f4e9b2c8d1a6f3e5b0c9d8a7e6f5c4b3a2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f"
+    accessTokenExpiration: 600
+    refreshTokenExpiration: 604800
+
+eureka:
+  client:
+    enabled: false
+    register-with-eureka: false
+    fetch-registry: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 0.0
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          enabled: false
+    logging:
+      export:
+        otlp:
+          enabled: false
+  otlp:
+    metrics:
+      export:
+        enabled: false
+
+app:
+  enforce-https: false
+  cors:
+    allowed-origins: "http://localhost:5173,http://localhost:3000"
+  behind-cloudflare: false
+  mail:
+    provider: smtp
+    from: noreply@chatapp.local
+
+turnstile:
+  secret-key: "1x0000000000000000000000000000000AA"
+  site-key: "1x0000000000000000000000000000000AA"
+  verify-url: "https://challenges.cloudflare.com/turnstile/v0/siteverify"
+
+cookie:
+  secure: false
+  sameSite: Lax
+
+otp:
+  hmac:
+    secret: "test-otp-hmac-secret-at-least-32-bytes-long!"

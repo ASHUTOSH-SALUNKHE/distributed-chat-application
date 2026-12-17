@@ -1,0 +1,9 @@
+target/
+.git/
+*.log
+.env
+.env.*
+*.md
+HELP.md
+Dockerfile
+.dockerignore

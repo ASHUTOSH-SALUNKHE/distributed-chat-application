@@ -1,0 +1,142 @@
+server:
+  port: ${SERVER_PORT:8083}
+
+spring:
+  application:
+    name: CORE-SERVICE
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5433/core_service_chat}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:chat_postgres_dev_2026}
+    driver-class-name: org.postgresql.Driver
+
+  flyway:
+    enabled: ${SPRING_FLYWAY_ENABLED:true}
+    locations: classpath:db/migration
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+  cassandra:
+    enabled: ${CASSANDRA_ENABLED:true}
+    keyspace-name: ${CASSANDRA_KEYSPACE:chat_core}
+    contact-points: ${CASSANDRA_CONTACT_POINTS:localhost}
+    port: ${CASSANDRA_PORT:9042}
+    local-datacenter: ${CASSANDRA_LOCAL_DATACENTER:datacenter1}
+    # Empty by default: local Cassandra usually has auth disabled (AllowAllAuthenticator).
+    # Set CASSANDRA_USERNAME / CASSANDRA_PASSWORD when auth is enabled (e.g. cassandra / cassandra).
+    username: ${CASSANDRA_USERNAME:}
+    password: ${CASSANDRA_PASSWORD:}
+    schema-action: CREATE_IF_NOT_EXISTS
+    request:
+      timeout: 3s
+    connection:
+      connect-timeout: 3s
+
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      retries: 3
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JacksonJsonSerializer
+      properties:
+        spring.json.add.type.headers: false
+    consumer:
+      # The listener overrides group-id with a per-instance random suffix so every
+      # CORE-SERVICE instance receives every chat event (broadcast fan-out).
+      auto-offset-reset: latest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
+        spring.json.trusted.packages: com.ashutosh.core_service.kafka
+        spring.json.value.default.type: com.ashutosh.core_service.kafka.ChatMessageEvent
+    properties:
+      retry.backoff.ms: 1000
+      request.timeout.ms: 3000
+      max.block.ms: 1500
+
+cassandra:
+  replication-factor: ${CASSANDRA_REPLICATION_FACTOR:1}
+
+# Kafka topic configuration
+kafka:
+  enabled: ${KAFKA_ENABLED:true}
+  topics:
+    chat-messages: ${KAFKA_TOPIC_CHAT_MESSAGES:chat-messages}
+    read-receipts: ${KAFKA_TOPIC_READ_RECEIPTS:chat-read-receipts}
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    registry-fetch-interval-seconds: 5
+    initial-instance-info-replication-interval-seconds: 5
+    service-url:
+      defaultZone: http://${EUREKA_USERNAME:eureka}:${EUREKA_PASSWORD:dev-eureka-secret-2026}@${EUREKA_HOST:localhost}:${EUREKA_PORT:8761}/eureka/
+
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 30
+    lease-expiration-duration-in-seconds: 90
+
+# Shared secret between API-GATEWAY-SERVICE and CORE-SERVICE
+gateway:
+  internal-secret: "${GATEWAY_INTERNAL_SECRET:dev-gateway-internal-secret-change-in-prod-2026}"
+
+# Restrict this to your real frontend origin(s) in production, e.g.
+# https://chat.example.com,https://admin.example.com
+websocket:
+  allowed-origins: ${WEBSOCKET_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  opentelemetry:
+    resource-attributes:
+      service.name: ${spring.application.name}
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_LOGS_ENDPOINT:http://localhost:4318/v1/logs}
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_METRICS_EXPORT_ENABLED:false}
+        url: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:http://localhost:4318/v1/metrics}
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
+  level:
+    com.ashutosh.core_service: DEBUG
+    org.springframework.kafka: INFO
+    com.netflix.discovery.DiscoveryClient: INFO

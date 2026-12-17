@@ -1,0 +1,264 @@
+server:
+  port: ${SERVER_PORT:7070}
+
+spring:
+  application:
+    name: API-GATEWAY-SERVICE
+
+  jwt:
+    secret: "${SPRING_JWT_SECRET:7f4e9b2c8d1a6f3e5b0c9d8a7e6f5c4b3a2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f}"
+
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:chat_redis_dev_2026}
+      timeout: 2s
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+          trusted-proxies: "${GATEWAY_TRUSTED_PROXIES:127\\.0\\.0\\.1|0:0:0:0:0:0:0:1|::1|10\\.\\d+\\.\\d+\\.\\d+|172\\.(1[6-9]|2\\d|3[01])\\.\\d+\\.\\d+|192\\.168\\.\\d+\\.\\d+}"
+          httpclient:
+            connect-timeout: 3000
+            response-timeout: 10s
+            pool:
+              type: elastic
+              max-idle-time: 30s
+              eviction-interval: 30s
+            websocket:
+              max-frame-payload-length: 65536
+
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              '[/**]':
+                allowedOriginPatterns: "${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}"
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - PATCH
+                  - DELETE
+                  - OPTIONS
+                allowedHeaders:
+                  - Authorization
+                  - Content-Type
+                  - X-Correlation-Id
+                  - Accept
+                  - Origin
+                exposedHeaders:
+                  - X-Correlation-Id
+                  - X-RateLimit-Remaining
+                  - X-RateLimit-Burst-Capacity
+                  - X-RateLimit-Replenish-Rate
+                allowCredentials: true
+                maxAge: 3600
+
+          routes:
+            # WebSocket / SockJS route MUST appear before REST routes and MUST NOT apply CircuitBreaker/Retry
+            - id: CORE-SERVICE-WS
+              uri: lb:ws://CORE-SERVICE
+              predicates:
+                - Path=/ws-chat,/ws-chat/**,/ws-chat-sockjs/**
+
+            - id: AUTH-SERVICE
+              uri: lb://AUTH-SERVICE
+              predicates:
+                - Path=/api/auth/**,/api/users/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 20
+                    redis-rate-limiter.burstCapacity: 40
+                    redis-rate-limiter.requestedTokens: 1
+                    key-resolver: "#{@userOrIpKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: authCircuitBreaker
+                    fallbackUri: forward:/fallback/auth
+                    statusCodes:
+                      - 500
+                      - 502
+                      - 503
+                      - 504
+                - name: Retry
+                  args:
+                    retries: 2
+                    series:
+                      - SERVER_ERROR
+                    methods:
+                      - GET
+                    backoff:
+                      firstBackoff: 50ms
+                      maxBackoff: 250ms
+                      factor: 2
+                      basedOnPreviousValue: false
+
+            - id: CORE-SERVICE
+              uri: lb://CORE-SERVICE
+              predicates:
+                - Path=/api/core/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 50
+                    redis-rate-limiter.burstCapacity: 100
+                    redis-rate-limiter.requestedTokens: 1
+                    key-resolver: "#{@userOrIpKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: coreCircuitBreaker
+                    fallbackUri: forward:/fallback/core
+                    statusCodes:
+                      - 500
+                      - 502
+                      - 503
+                      - 504
+                - name: Retry
+                  args:
+                    retries: 2
+                    series:
+                      - SERVER_ERROR
+                    methods:
+                      - GET
+                    backoff:
+                      firstBackoff: 50ms
+                      maxBackoff: 250ms
+                      factor: 2
+                      basedOnPreviousValue: false
+
+            - id: NOTIFICATION-SERVICE
+              uri: lb://NOTIFICATION-SERVICE
+              predicates:
+                - Path=/api/notifications/**
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 30
+                    redis-rate-limiter.burstCapacity: 60
+                    redis-rate-limiter.requestedTokens: 1
+                    key-resolver: "#{@userOrIpKeyResolver}"
+                - name: CircuitBreaker
+                  args:
+                    name: notificationCircuitBreaker
+                    fallbackUri: forward:/fallback/notifications
+                    statusCodes:
+                      - 500
+                      - 502
+                      - 503
+                      - 504
+                - name: Retry
+                  args:
+                    retries: 2
+                    series:
+                      - SERVER_ERROR
+                    methods:
+                      - GET
+                    backoff:
+                      firstBackoff: 50ms
+                      maxBackoff: 250ms
+                      factor: 2
+                      basedOnPreviousValue: false
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+    instances:
+      authCircuitBreaker:
+        base-config: default
+      coreCircuitBreaker:
+        base-config: default
+      notificationCircuitBreaker:
+        base-config: default
+
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 5s
+    instances:
+      authCircuitBreaker:
+        base-config: default
+        timeout-duration: 8s
+      coreCircuitBreaker:
+        base-config: default
+        timeout-duration: 5s
+      notificationCircuitBreaker:
+        base-config: default
+        timeout-duration: 5s
+
+gateway:
+  internal-secret: "${GATEWAY_INTERNAL_SECRET:dev-gateway-internal-secret-change-in-prod-2026}"
+
+security:
+  blacklist:
+    enabled: ${SECURITY_BLACKLIST_ENABLED:true}
+    fail-closed: ${SECURITY_BLACKLIST_FAIL_CLOSED:true}
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    registry-fetch-interval-seconds: 5
+    initial-instance-info-replication-interval-seconds: 5
+    service-url:
+      defaultZone: http://${EUREKA_USERNAME:eureka}:${EUREKA_PASSWORD:dev-eureka-secret-2026}@${EUREKA_HOST:localhost}:${EUREKA_PORT:8761}/eureka/
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 30
+    lease-expiration-duration-in-seconds: 90
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+  opentelemetry:
+    resource-attributes:
+      service.name: ${spring.application.name}
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_TRACES_ENDPOINT:http://localhost:4318/v1/traces}
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_LOGS_ENDPOINT:http://localhost:4318/v1/logs}
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_METRICS_EXPORT_ENABLED:false}
+        url: ${OTEL_EXPORTER_OTLP_METRICS_ENDPOINT:http://localhost:4318/v1/metrics}
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
+  level:
+    com.ashutosh.api_gateway: INFO
+    org.springframework.cloud.gateway: INFO
+    io.github.resilience4j: INFO

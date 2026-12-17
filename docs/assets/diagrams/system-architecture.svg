@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" width="1200" height="620" role="img" aria-label="Distributed Real-Time Chat Application System Architecture">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#070B14"/>
+      <stop offset="1" stop-color="#0D1426"/>
+    </linearGradient>
+    <linearGradient id="edgeGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#38BDF8" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#818CF8" stop-opacity="0.7"/>
+    </linearGradient>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrowViolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#818CF8"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FBBF24"/>
+    </marker>
+    <style>
+      .t-title { font: 700 22px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #F8FAFC; letter-spacing: -0.02em; }
+      .t-sub { font: 400 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #94A3B8; }
+      .t-group { font: 600 10px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #64748B; letter-spacing: 0.12em; text-transform: uppercase; }
+      .t-name { font: 700 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #F1F5F9; }
+      .t-port { font: 600 10.5px "JetBrains Mono", ui-monospace, SFMono-Regular, monospace; fill: #38BDF8; }
+      .t-desc { font: 400 10.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #94A3B8; }
+      .t-edge { font: 500 9.5px "JetBrains Mono", ui-monospace, monospace; fill: #CBD5E1; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="620" rx="16" fill="url(#bg)"/>
+  <rect x="1" y="1" width="1198" height="618" rx="15" stroke="#1E293B" stroke-width="2" fill="none"/>
+
+  <!-- Subtle grid dots -->
+  <g fill="#1E293B" opacity="0.5">
+    <circle cx="40" cy="40" r="1"/><circle cx="120" cy="40" r="1"/><circle cx="200" cy="40" r="1"/>
+    <circle cx="1000" cy="40" r="1"/><circle cx="1080" cy="40" r="1"/><circle cx="1160" cy="40" r="1"/>
+  </g>
+
+  <!-- Header -->
+  <text x="42" y="48" class="t-title">Distributed Real-Time Chat Application</text>
+  <text x="42" y="69" class="t-sub">Spring Boot 4.1.1 · Spring Cloud 2025.1.3 · Java 21 · Kafka KRaft · Cassandra · PostgreSQL · Redis · OpenTelemetry</text>
+
+  <!-- Zone Frames -->
+  <rect x="34" y="96" width="150" height="390" rx="12" fill="#0F172A" fill-opacity="0.45" stroke="#1E293B" stroke-dasharray="4 4"/>
+  <text x="50" y="118" class="t-group">Edge</text>
+
+  <rect x="210" y="96" width="215" height="390" rx="12" fill="#0F172A" fill-opacity="0.45" stroke="#1E293B" stroke-dasharray="4 4"/>
+  <text x="226" y="118" class="t-group">Control Plane</text>
+
+  <rect x="452" y="96" width="290" height="390" rx="12" fill="#0F172A" fill-opacity="0.45" stroke="#1E293B" stroke-dasharray="4 4"/>
+  <text x="468" y="118" class="t-group">Business Microservices</text>
+
+  <rect x="768" y="96" width="398" height="390" rx="12" fill="#0F172A" fill-opacity="0.45" stroke="#1E293B" stroke-dasharray="4 4"/>
+  <text x="784" y="118" class="t-group">Data, Messaging &amp; SMTP</text>
+
+  <!-- Observability Bar -->
+  <rect x="34" y="508" width="1132" height="84" rx="12" fill="#0B1324" stroke="#1E293B"/>
+  <text x="54" y="532" class="t-group">Observability Plane (All 5 Microservices -> /actuator/prometheus &amp; OTLP :4318)</text>
+
+  <!-- Edge Nodes -->
+  <rect x="50" y="160" width="118" height="74" rx="10" fill="#111C33" stroke="#38BDF8" stroke-opacity="0.6"/>
+  <text x="109" y="190" text-anchor="middle" class="t-name">Clients</text>
+  <text x="109" y="208" text-anchor="middle" class="t-desc">REST + STOMP</text>
+  <text x="109" y="222" text-anchor="middle" class="t-desc">JWT Bearer</text>
+
+  <rect x="50" y="280" width="118" height="84" rx="10" fill="#111C33" stroke="#334155"/>
+  <text x="109" y="310" text-anchor="middle" class="t-name">Nginx LB</text>
+  <text x="109" y="328" text-anchor="middle" class="t-port">:8088</text>
+  <text x="109" y="346" text-anchor="middle" class="t-desc">30r/s · WS Upgrade</text>
+
+  <!-- Control Plane -->
+  <rect x="228" y="140" width="180" height="92" rx="10" fill="#111C33" stroke="#818CF8" stroke-opacity="0.75"/>
+  <text x="244" y="167" class="t-name">EUREKA-SERVICE</text>
+  <text x="244" y="185" class="t-port">:8761</text>
+  <text x="244" y="203" class="t-desc">Service Registry &amp; Basic Auth</text>
+  <text x="244" y="218" class="t-desc">30s renewal · 90s eviction</text>
+
+  <rect x="228" y="268" width="180" height="128" rx="10" fill="#13203A" stroke="#38BDF8" stroke-opacity="0.9" stroke-width="1.5"/>
+  <text x="244" y="295" class="t-name">API-GATEWAY</text>
+  <text x="244" y="313" class="t-port">:7070 (WebFlux)</text>
+  <text x="244" y="331" class="t-desc">JWT + Redis Blacklist (fail-closed)</text>
+  <text x="244" y="346" class="t-desc">Header Strip &amp; Secret Injection</text>
+  <text x="244" y="361" class="t-desc">Resilience4j CB + Retry + RateLimit</text>
+  <text x="244" y="376" class="t-desc">lb:// + lb:ws:// Routing</text>
+
+  <!-- Business Microservices -->
+  <rect x="470" y="138" width="254" height="96" rx="10" fill="#111C33" stroke="#60A5FA" stroke-opacity="0.7"/>
+  <text x="486" y="164" class="t-name">AUTH-SERVICE</text>
+  <text x="698" y="164" text-anchor="end" class="t-port">:8082</text>
+  <text x="486" y="184" class="t-desc">Turnstile · HMAC OTP · BCrypt · JWT</text>
+  <text x="486" y="200" class="t-desc">Refresh Rotation &amp; Reuse Detection</text>
+  <text x="486" y="216" class="t-desc">Lua Token-Bucket Rate Limiter</text>
+
+  <rect x="470" y="254" width="254" height="106" rx="10" fill="#102334" stroke="#34D399" stroke-opacity="0.85" stroke-width="1.5"/>
+  <text x="486" y="280" class="t-name">CORE-SERVICE</text>
+  <text x="698" y="280" text-anchor="end" class="t-port">:8083</text>
+  <text x="486" y="300" class="t-desc">1:1 Conversations &amp; Idempotency</text>
+  <text x="486" y="316" class="t-desc">STOMP Broker (/ws-chat, SockJS)</text>
+  <text x="486" y="332" class="t-desc">SUBSCRIBE ACL + Read Receipts</text>
+  <text x="486" y="348" class="t-desc">Unique UUID Kafka Fan-out Group</text>
+
+  <rect x="470" y="380" width="254" height="88" rx="10" fill="#111C33" stroke="#FBBF24" stroke-opacity="0.7"/>
+  <text x="486" y="406" class="t-name">NOTIFICATION-SERVICE</text>
+  <text x="698" y="406" text-anchor="end" class="t-port">:8084</text>
+  <text x="486" y="426" class="t-desc">Stable Group: notification-service-group</text>
+  <text x="486" y="442" class="t-desc">Backoff Retry (3x) + .DLT Recovery</text>
+  <text x="486" y="458" class="t-desc">DB Deduplication + SMTP HTML Mail</text>
+
+  <!-- Data & Messaging Infrastructure -->
+  <rect x="786" y="138" width="176" height="90" rx="10" fill="#14182B" stroke="#FB7185" stroke-opacity="0.75"/>
+  <text x="802" y="164" class="t-name">Redis 7.4</text>
+  <text x="946" y="164" text-anchor="end" class="t-port">:6379</text>
+  <text x="802" y="184" class="t-desc">JTI Blacklist &amp; Revocation</text>
+  <text x="802" y="200" class="t-desc">Sessions · OTP · Turnstile</text>
+  <text x="802" y="216" class="t-desc">Token-Bucket Rate Limits</text>
+
+  <rect x="976" y="138" width="174" height="90" rx="10" fill="#101E2E" stroke="#60A5FA" stroke-opacity="0.75"/>
+  <text x="992" y="164" class="t-name">PostgreSQL 16.8</text>
+  <text x="1134" y="164" text-anchor="end" class="t-port">:5433</text>
+  <text x="992" y="184" class="t-desc">auth_service_chat</text>
+  <text x="992" y="200" class="t-desc">core_service_chat</text>
+  <text x="992" y="216" class="t-desc">notification_service_chat</text>
+
+  <rect x="786" y="252" width="364" height="92" rx="10" fill="#141B2D" stroke="#A78BFA" stroke-opacity="0.85" stroke-width="1.5"/>
+  <text x="802" y="278" class="t-name">Apache Kafka 3.7.0 (KRaft)</text>
+  <text x="1134" y="278" text-anchor="end" class="t-port">:9092 / :29092</text>
+  <text x="802" y="298" class="t-desc">chat-messages (3p) + chat-messages.DLT (3p)</text>
+  <text x="802" y="314" class="t-desc">chat-read-receipts (3p) + chat-read-receipts.DLT (3p)</text>
+  <text x="802" y="330" class="t-desc">Partition key: conversationId  ·  Kafka UI :8085</text>
+
+  <rect x="786" y="368" width="182" height="98" rx="10" fill="#0F2229" stroke="#2DD4BF" stroke-opacity="0.75"/>
+  <text x="802" y="394" class="t-name">Cassandra 4.1.8</text>
+  <text x="952" y="394" text-anchor="end" class="t-port">:9042</text>
+  <text x="802" y="414" class="t-desc">Keyspace: chat_core</text>
+  <text x="802" y="430" class="t-desc">messages_by_conversation</text>
+  <text x="802" y="446" class="t-desc">PK((conv_id), sent_at, msg_id)</text>
+
+  <rect x="984" y="368" width="166" height="98" rx="10" fill="#1C1917" stroke="#FBBF24" stroke-opacity="0.65"/>
+  <text x="1000" y="394" class="t-name">Mailpit SMTP</text>
+  <text x="1134" y="394" text-anchor="end" class="t-port">:1025</text>
+  <text x="1000" y="414" class="t-desc">Local SMTP Server</text>
+  <text x="1000" y="430" class="t-desc">Web Inbox UI :8025</text>
+  <text x="1000" y="446" class="t-desc">OTP + Chat Alerts</text>
+
+  <!-- Observability Boxes -->
+  <g>
+    <rect x="54" y="544" width="194" height="34" rx="7" fill="#111C33" stroke="#334155"/>
+    <text x="151" y="565" text-anchor="middle" class="t-desc"><tspan fill="#F1F5F9" font-weight="600">OTel Collector</tspan> :4317 / :4318</text>
+
+    <rect x="266" y="544" width="194" height="34" rx="7" fill="#111C33" stroke="#334155"/>
+    <text x="363" y="565" text-anchor="middle" class="t-desc"><tspan fill="#F1F5F9" font-weight="600">Prometheus</tspan> :9090 (6 alerts)</text>
+
+    <rect x="478" y="544" width="194" height="34" rx="7" fill="#111C33" stroke="#334155"/>
+    <text x="575" y="565" text-anchor="middle" class="t-desc"><tspan fill="#F1F5F9" font-weight="600">Tempo</tspan> :3200 (Traces + Graph)</text>
+
+    <rect x="690" y="544" width="194" height="34" rx="7" fill="#111C33" stroke="#334155"/>
+    <text x="787" y="565" text-anchor="middle" class="t-desc"><tspan fill="#F1F5F9" font-weight="600">Loki</tspan> :3100 (OTLP Logs)</text>
+
+    <rect x="902" y="544" width="244" height="34" rx="7" fill="#132238" stroke="#38BDF8" stroke-opacity="0.5"/>
+    <text x="1024" y="565" text-anchor="middle" class="t-desc"><tspan fill="#38BDF8" font-weight="700">Grafana</tspan> :3000 (2 Dashboards)</text>
+  </g>
+
+  <!-- Connections -->
+  <path d="M 109 234 L 109 280" stroke="#38BDF8" stroke-width="1.6" marker-end="url(#arrowBlue)"/>
+  <path d="M 168 322 L 228 322" stroke="#38BDF8" stroke-width="1.6" marker-end="url(#arrowBlue)"/>
+  <path d="M 318 268 L 318 232" stroke="#818CF8" stroke-width="1.3" stroke-dasharray="4 3" marker-end="url(#arrowViolet)"/>
+
+  <!-- Gateway to Services -->
+  <path d="M 408 296 C 436 296, 436 186, 470 186" fill="none" stroke="#60A5FA" stroke-width="1.6" marker-end="url(#arrowBlue)"/>
+  <path d="M 408 324 L 470 307" fill="none" stroke="#34D399" stroke-width="1.8" marker-end="url(#arrowGreen)"/>
+  <path d="M 408 354 C 436 354, 436 424, 470 424" fill="none" stroke="#FBBF24" stroke-width="1.4" marker-end="url(#arrowAmber)"/>
+
+  <!-- Gateway to Redis (blacklist + rate limit) -->
+  <path d="M 318 396 L 318 476 L 874 476 L 874 476" fill="none" stroke="#FB7185" stroke-width="1.1" stroke-dasharray="3 3" opacity="0.0"/>
+  <path d="M 408 278 C 438 278, 438 128, 874 128 L 874 138" fill="none" stroke="#FB7185" stroke-width="1.2" stroke-dasharray="4 3"/>
+
+  <!-- Services to Data -->
+  <path d="M 724 166 L 786 166" fill="none" stroke="#FB7185" stroke-width="1.4"/>
+  <path d="M 724 196 C 756 196, 756 240, 1063 240 L 1063 228" fill="none" stroke="#60A5FA" stroke-width="1.3"/>
+  <path d="M 724 294 L 786 294" fill="none" stroke="#A78BFA" stroke-width="1.8" marker-end="url(#arrowViolet)"/>
+  <path d="M 786 312 L 724 312" fill="none" stroke="#34D399" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrowGreen)"/>
+  <path d="M 724 334 C 754 334, 754 416, 786 416" fill="none" stroke="#2DD4BF" stroke-width="1.6"/>
+  <path d="M 724 276 C 760 276, 760 236, 976 196" fill="none" stroke="#60A5FA" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <path d="M 850 344 C 850 358, 742 358, 724 402" fill="none" stroke="#A78BFA" stroke-width="1.5" marker-end="url(#arrowViolet)"/>
+  <path d="M 724 446 C 758 446, 758 476, 1067 476 L 1067 466" fill="none" stroke="#FBBF24" stroke-width="1.3"/>
+</svg>

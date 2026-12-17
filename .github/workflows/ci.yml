@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Test ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - EUREKA-SERVICE
+          - API-GATEWAY-SERVICE
+          - AUTH-SERVICE
+          - CORE-SERVICE
+          - NOTIFICATION-SERVICE
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: ${{ matrix.service }}/pom.xml
+
+      - name: Make Maven wrapper executable
+        run: chmod +x ${{ matrix.service }}/mvnw
+
+      - name: Run unit & slice tests
+        working-directory: ${{ matrix.service }}
+        run: ./mvnw -B test
+
+      - name: Upload Surefire reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports-${{ matrix.service }}
+          path: ${{ matrix.service }}/target/surefire-reports/
+          if-no-files-found: ignore
+
+  validate-compose:
+    name: Validate Docker Compose & Docs Assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml (infra stack)
+        run: docker compose config --quiet
+
+      - name: Validate docker-compose.yml (with apps profile)
+        run: docker compose --profile apps config --quiet
+
+      - name: Validate JavaScript syntax in docs/
+        run: |
+          for file in docs/js/*.js; do
+            node --check "$file"
+          done

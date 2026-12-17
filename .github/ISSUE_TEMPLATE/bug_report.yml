@@ -1,0 +1,46 @@
+name: Bug Report
+description: Report a bug in any backend microservice, infrastructure config, or documentation site.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - EUREKA-SERVICE
+        - API-GATEWAY-SERVICE
+        - AUTH-SERVICE
+        - CORE-SERVICE
+        - NOTIFICATION-SERVICE
+        - Docker / Nginx / Observability
+        - Interactive Docs Website (docs/)
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug and expected vs actual behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start stack with ...
+        2. Send request / STOMP frame ...
+        3. Observe error ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / trace ID (redact secrets!)
+      render: text
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      placeholder: OS, JDK version, Docker version, local vs containerized

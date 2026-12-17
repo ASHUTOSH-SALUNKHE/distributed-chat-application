@@ -1,0 +1,1017 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+    "name": "Chat Application - Microservices API",
+    "description": "Complete Postman collection to test the Chat Application microservices ecosystem end-to-end (both single requests and Collection Runner):\n- AUTH-SERVICE (Turnstile Captcha, Registration + Mailpit OTP auto-fetch, Login, Refresh, User Profile/Lookup/Search, Password Reset, Logout)\n- API-GATEWAY-SERVICE (Reactive WebFlux JWT verification, Redis blacklist check, claims injection, WebSocket STOMP proxy, circuit breaking)\n- CORE-SERVICE (PostgreSQL conversations, Cassandra messages, WebSocket STOMP messaging, Kafka fan-out)\n- NOTIFICATION-SERVICE (Kafka consumer + DLT, Mailpit/SMTP dispatch, PostgreSQL notification logs)\n- OBSERVABILITY (Spring Boot Actuator /health & /prometheus across all 5 services + Nginx)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:7070", "type": "string" },
+    { "key": "nginxUrl", "value": "http://localhost:8088", "type": "string" },
+    { "key": "eurekaUrl", "value": "http://localhost:8761", "type": "string" },
+    { "key": "mailpitUiUrl", "value": "http://localhost:8025", "type": "string" },
+    { "key": "gatewayInternalSecret", "value": "dev-gateway-internal-secret-change-in-prod-2026", "type": "string" },
+    { "key": "registrationToken", "value": "", "type": "string" },
+    { "key": "otpCode", "value": "", "type": "string" },
+    { "key": "accessToken", "value": "", "type": "string" },
+    { "key": "aliceUserId", "value": "", "type": "string" },
+    { "key": "bobAccessToken", "value": "", "type": "string" },
+    { "key": "bobUserId", "value": "", "type": "string" },
+    { "key": "conversationId", "value": "", "type": "string" },
+    { "key": "messageId", "value": "", "type": "string" },
+    { "key": "sentAt", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "01 - API Gateway & Health",
+      "item": [
+        {
+          "name": "1.1 Check Gateway Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/gateway",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "gateway"]
+            },
+            "description": "Verifies that API-GATEWAY-SERVICE is up and running on port 7070."
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Authentication (AUTH-SERVICE)",
+      "item": [
+        {
+          "name": "2.1 Verify Captcha (Get Registration Token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.registrationToken) {",
+                  "    pm.collectionVariables.set('registrationToken', jsonData.registrationToken);",
+                  "    pm.environment.set('registrationToken', jsonData.registrationToken);",
+                  "    console.log('Saved registrationToken: ' + jsonData.registrationToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"captchaToken\": \"1x0000000000000000000000000000000AA\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/captcha/verify",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "captcha", "verify"]
+            },
+            "description": "Verifies Cloudflare Turnstile token (using official test token 1x0000000000000000000000000000000AA) and generates a single-use 5-minute registrationToken in Redis."
+          }
+        },
+        {
+          "name": "2.2 Register User (Alice)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "if (!pm.collectionVariables.get('registrationToken')) {",
+                  "    pm.sendRequest({",
+                  "        url: pm.variables.get('baseUrl') + '/api/auth/captcha/verify',",
+                  "        method: 'POST',",
+                  "        header: { 'Content-Type': 'application/json' },",
+                  "        body: { mode: 'raw', raw: JSON.stringify({ captchaToken: '1x0000000000000000000000000000000AA' }) }",
+                  "    }, function (err, res) {",
+                  "        if (!err && res.json().registrationToken) {",
+                  "            var tok = res.json().registrationToken;",
+                  "            pm.collectionVariables.set('registrationToken', tok);",
+                  "            pm.environment.set('registrationToken', tok);",
+                  "        }",
+                  "    });",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('registrationToken', '');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Alice Johnson\",\n  \"email\": \"alice@example.com\",\n  \"password\": \"Password@123\",\n  \"registrationToken\": \"{{registrationToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "Initiates registration for Alice. Triggers 6-digit OTP email dispatch to Mailpit (http://localhost:8025)."
+          }
+        },
+        {
+          "name": "2.3 Resend Registration OTP (Alice)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alice@example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/resend-otp",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "resend-otp"]
+            },
+            "description": "Tests resending the registration OTP while registration is still pending (before 2.4 Verify Registration OTP)."
+          }
+        },
+        {
+          "name": "2.4 Verify Registration OTP (Alice)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "var mailpitUrl = pm.variables.get('mailpitUiUrl') || 'http://localhost:8025';",
+                  "pm.sendRequest(mailpitUrl + '/api/v1/messages?limit=20', function (err, res) {",
+                  "    if (!err && res.code === 200) {",
+                  "        var msgs = res.json().messages || [];",
+                  "        var match = msgs.find(function (m) {",
+                  "            return m.To && m.To.some(function (t) { return (t.Address || '').toLowerCase() === 'alice@example.com'; });",
+                  "        });",
+                  "        if (match && match.Snippet) {",
+                  "            var otpMatch = match.Snippet.match(/verification code is:\\s*(\\d{6})/i) || match.Snippet.match(/(\\d{6})/);",
+                  "            if (otpMatch) {",
+                  "                pm.collectionVariables.set('otpCode', otpMatch[1]);",
+                  "                pm.environment.set('otpCode', otpMatch[1]);",
+                  "                console.log('Auto-fetched Alice OTP from Mailpit: ' + otpMatch[1]);",
+                  "            }",
+                  "        }",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alice@example.com\",\n  \"otp\": \"{{otpCode}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-otp",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "verify-otp"]
+            },
+            "description": "Automatically fetches Alice's latest 6-digit OTP from Mailpit API (http://localhost:8025) and verifies registration in PostgreSQL."
+          }
+        },
+        {
+          "name": "2.5 Login (Alice)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/api/auth/captcha/verify',",
+                  "    method: 'POST',",
+                  "    header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ captchaToken: '1x0000000000000000000000000000000AA' }) }",
+                  "}, function (err, res) {",
+                  "    if (!err && res.json().registrationToken) {",
+                  "        var tok = res.json().registrationToken;",
+                  "        pm.collectionVariables.set('registrationToken', tok);",
+                  "        pm.environment.set('registrationToken', tok);",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('registrationToken', '');",
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.accessToken) {",
+                  "    pm.collectionVariables.set('accessToken', jsonData.accessToken);",
+                  "    pm.environment.set('accessToken', jsonData.accessToken);",
+                  "    console.log('Saved accessToken for Alice');",
+                  "}",
+                  "if (jsonData.userId) {",
+                  "    pm.collectionVariables.set('aliceUserId', jsonData.userId);",
+                  "    pm.environment.set('aliceUserId', jsonData.userId);",
+                  "    console.log('Saved aliceUserId: ' + jsonData.userId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alice@example.com\",\n  \"password\": \"Password@123\",\n  \"registrationToken\": \"{{registrationToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Auto-fetches a fresh single-use registrationToken, logs in Alice, saves JWT accessToken + aliceUserId, and receives HTTP-Only refreshToken cookie."
+          }
+        },
+        {
+          "name": "2.6 Refresh Token (Alice)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.accessToken) {",
+                  "    pm.collectionVariables.set('accessToken', jsonData.accessToken);",
+                  "    pm.environment.set('accessToken', jsonData.accessToken);",
+                  "    console.log('Refreshed accessToken for Alice');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "refresh"]
+            },
+            "description": "Rotates Alice's refresh token using HTTP-only cookies and issues a fresh accessToken."
+          }
+        },
+        {
+          "name": "2.7 Register User (Bob - Recipient)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/api/auth/captcha/verify',",
+                  "    method: 'POST',",
+                  "    header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ captchaToken: '1x0000000000000000000000000000000AA' }) }",
+                  "}, function (err, res) {",
+                  "    if (!err && res.json().registrationToken) {",
+                  "        var tok = res.json().registrationToken;",
+                  "        pm.collectionVariables.set('registrationToken', tok);",
+                  "        pm.environment.set('registrationToken', tok);",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('registrationToken', '');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Bob Williams\",\n  \"email\": \"bob@example.com\",\n  \"password\": \"Password@123\",\n  \"registrationToken\": \"{{registrationToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "Auto-fetches a fresh registrationToken and registers Bob."
+          }
+        },
+        {
+          "name": "2.8 Verify Registration OTP (Bob)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "var mailpitUrl = pm.variables.get('mailpitUiUrl') || 'http://localhost:8025';",
+                  "pm.sendRequest(mailpitUrl + '/api/v1/messages?limit=20', function (err, res) {",
+                  "    if (!err && res.code === 200) {",
+                  "        var msgs = res.json().messages || [];",
+                  "        var match = msgs.find(function (m) {",
+                  "            return m.To && m.To.some(function (t) { return (t.Address || '').toLowerCase() === 'bob@example.com'; });",
+                  "        });",
+                  "        if (match && match.Snippet) {",
+                  "            var otpMatch = match.Snippet.match(/verification code is:\\s*(\\d{6})/i) || match.Snippet.match(/(\\d{6})/);",
+                  "            if (otpMatch) {",
+                  "                pm.collectionVariables.set('otpCode', otpMatch[1]);",
+                  "                pm.environment.set('otpCode', otpMatch[1]);",
+                  "                console.log('Auto-fetched Bob OTP from Mailpit: ' + otpMatch[1]);",
+                  "            }",
+                  "        }",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"bob@example.com\",\n  \"otp\": \"{{otpCode}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-otp",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "verify-otp"]
+            },
+            "description": "Automatically fetches Bob's latest 6-digit OTP from Mailpit API and verifies Bob's account."
+          }
+        },
+        {
+          "name": "2.9 Login (Bob - Recipient)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/api/auth/captcha/verify',",
+                  "    method: 'POST',",
+                  "    header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ captchaToken: '1x0000000000000000000000000000000AA' }) }",
+                  "}, function (err, res) {",
+                  "    if (!err && res.json().registrationToken) {",
+                  "        var tok = res.json().registrationToken;",
+                  "        pm.collectionVariables.set('registrationToken', tok);",
+                  "        pm.environment.set('registrationToken', tok);",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('registrationToken', '');",
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.accessToken) {",
+                  "    pm.collectionVariables.set('bobAccessToken', jsonData.accessToken);",
+                  "    pm.environment.set('bobAccessToken', jsonData.accessToken);",
+                  "    console.log('Saved bobAccessToken');",
+                  "}",
+                  "if (jsonData.userId) {",
+                  "    pm.collectionVariables.set('bobUserId', jsonData.userId);",
+                  "    pm.environment.set('bobUserId', jsonData.userId);",
+                  "    console.log('Saved bobUserId: ' + jsonData.userId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"bob@example.com\",\n  \"password\": \"Password@123\",\n  \"registrationToken\": \"{{registrationToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "2.10 Get Current User Profile (/api/users/me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "me"]
+            },
+            "description": "Retrieves Alice's authenticated user profile from AUTH-SERVICE via API Gateway."
+          }
+        },
+        {
+          "name": "2.11 Lookup User by Email (/api/users/lookup)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/lookup?email=bob@example.com",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "lookup"],
+              "query": [
+                { "key": "email", "value": "bob@example.com" }
+              ]
+            },
+            "description": "Looks up Bob's userId by email address."
+          }
+        },
+        {
+          "name": "2.12 Search Users (/api/users/search)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/users/search?q=bob",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "users", "search"],
+              "query": [
+                { "key": "q", "value": "bob" }
+              ]
+            },
+            "description": "Searches registered active users by name or email prefix."
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Core Chat Service (CORE-SERVICE)",
+      "description": "REST endpoints for conversations, Cassandra message history, and read receipts.\n\nNOTE ON SENDING MESSAGES (WebSocket STOMP Only):\nREST POST /api/core/chat/messages has been removed. All real-time chat messages are sent over WebSocket STOMP through API Gateway or Nginx:\n- Gateway WebSocket URL: ws://localhost:7070/ws-chat?access_token={{accessToken}}\n- Nginx WebSocket URL:   ws://localhost:8088/ws-chat?access_token={{accessToken}}\n- STOMP SEND Destination: /app/chat.send\n- STOMP Subscribe Destinations:\n  - /topic/conversations/{{conversationId}}\n  - /user/queue/messages\n  - /user/queue/message-sent\n- STOMP Payload JSON:\n  {\"conversationId\":\"{{conversationId}}\",\"recipientId\":\"{{bobUserId}}\",\"recipientEmail\":\"bob@example.com\",\"content\":\"Hello via WebSocket STOMP!\"}",
+      "item": [
+        {
+          "name": "3.1 Start / Retrieve Conversation (Alice with Bob)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.data && jsonData.data.id) {",
+                  "    pm.collectionVariables.set('conversationId', jsonData.data.id);",
+                  "    pm.environment.set('conversationId', jsonData.data.id);",
+                  "    console.log('Saved conversationId: ' + jsonData.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientId\": \"{{bobUserId}}\",\n  \"recipientEmail\": \"bob@example.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/core/chat/conversations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "core", "chat", "conversations"]
+            },
+            "description": "Initializes or gets a 1-on-1 conversation in PostgreSQL between Alice and Bob."
+          }
+        },
+        {
+          "name": "3.2 Get User Conversations",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/core/chat/conversations",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "core", "chat", "conversations"]
+            },
+            "description": "Retrieves all conversation cards and unread counts for Alice."
+          }
+        },
+        {
+          "name": "3.3 Get Messages from Cassandra Store",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.data && Array.isArray(jsonData.data) && jsonData.data.length > 0) {",
+                  "    var lastMsg = jsonData.data[jsonData.data.length - 1];",
+                  "    var msgId = lastMsg.id || lastMsg.messageId;",
+                  "    if (msgId) {",
+                  "        pm.collectionVariables.set('messageId', msgId);",
+                  "        pm.environment.set('messageId', msgId);",
+                  "    }",
+                  "    if (lastMsg.sentAt) {",
+                  "        pm.collectionVariables.set('sentAt', lastMsg.sentAt);",
+                  "        pm.environment.set('sentAt', lastMsg.sentAt);",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/core/chat/conversations/{{conversationId}}/messages?limit=50",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "core", "chat", "conversations", "{{conversationId}}", "messages"],
+              "query": [
+                { "key": "limit", "value": "50" }
+              ]
+            },
+            "description": "Fetches paginated messages from Apache Cassandra keyspace 'chat_core'."
+          }
+        },
+        {
+          "name": "3.4 Mark Message as Read (Requires STOMP Message)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "if (!pm.collectionVariables.get('messageId') || !pm.collectionVariables.get('sentAt')) {",
+                  "    console.log('Skipping 3.4 because no WebSocket STOMP message has been sent yet.');",
+                  "    if (typeof pm.execution !== 'undefined' && typeof pm.execution.skipRequest === 'function') {",
+                  "        pm.execution.skipRequest();",
+                  "    }",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{bobAccessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/core/chat/conversations/{{conversationId}}/messages/{{messageId}}/read?sentAt={{sentAt}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "core", "chat", "conversations", "{{conversationId}}", "messages", "{{messageId}}", "read"],
+              "query": [
+                { "key": "sentAt", "value": "{{sentAt}}" }
+              ]
+            },
+            "description": "Bob marks Alice's STOMP message as READ in Cassandra. Automatically skipped in Runner if no message exists yet."
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - Notification Service (NOTIFICATION-SERVICE)",
+      "item": [
+        {
+          "name": "4.1 Notification Service Health Check",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notifications", "health"]
+            },
+            "description": "Verifies NOTIFICATION-SERVICE is listening to Kafka chat events."
+          }
+        },
+        {
+          "name": "4.2 Notification History (Alice's Logs)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/history?page=0&size=20",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notifications", "history"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" }
+              ]
+            },
+            "description": "Shows notification logs scoped strictly to the authenticated user (IDOR-protected)."
+          }
+        },
+        {
+          "name": "4.3 Manual Test Email Notification (Self)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipientEmail\": \"alice@example.com\",\n  \"content\": \"Direct notification self-test dispatch\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/notifications/test-mail",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "notifications", "test-mail"]
+            },
+            "description": "Non-admin users can only send test-mail to their own verified email address (anti-spam & anti-spoofing protection)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Security Lifecycle (Password Reset & Logout)",
+      "item": [
+        {
+          "name": "5.1 Forgot Password Request (Alice)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/api/auth/captcha/verify',",
+                  "    method: 'POST',",
+                  "    header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ captchaToken: '1x0000000000000000000000000000000AA' }) }",
+                  "}, function (err, res) {",
+                  "    if (!err && res.json().registrationToken) {",
+                  "        var tok = res.json().registrationToken;",
+                  "        pm.collectionVariables.set('registrationToken', tok);",
+                  "        pm.environment.set('registrationToken', tok);",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('registrationToken', '');"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alice@example.com\",\n  \"password\": \"NewPassword@123\",\n  \"registrationToken\": \"{{registrationToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/forgot-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "forgot-password"]
+            }
+          }
+        },
+        {
+          "name": "5.2 Forgot Password Verify OTP (Alice)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "var mailpitUrl = pm.variables.get('mailpitUiUrl') || 'http://localhost:8025';",
+                  "pm.sendRequest(mailpitUrl + '/api/v1/messages?limit=20', function (err, res) {",
+                  "    if (!err && res.code === 200) {",
+                  "        var msgs = res.json().messages || [];",
+                  "        var match = msgs.find(function (m) {",
+                  "            return m.To && m.To.some(function (t) { return (t.Address || '').toLowerCase() === 'alice@example.com'; });",
+                  "        });",
+                  "        if (match && match.Snippet) {",
+                  "            var otpMatch = match.Snippet.match(/verification code is:\\s*(\\d{6})/i) || match.Snippet.match(/(\\d{6})/);",
+                  "            if (otpMatch) {",
+                  "                pm.collectionVariables.set('otpCode', otpMatch[1]);",
+                  "                pm.environment.set('otpCode', otpMatch[1]);",
+                  "                console.log('Auto-fetched Alice reset OTP from Mailpit: ' + otpMatch[1]);",
+                  "            }",
+                  "        }",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alice@example.com\",\n  \"otp\": \"{{otpCode}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/forgot-password/verify-otp",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "forgot-password", "verify-otp"]
+            },
+            "description": "Resets Alice's password and revokes all existing sessions & JWT access tokens."
+          }
+        },
+        {
+          "name": "5.3 Login with New Password (Alice)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/api/auth/captcha/verify',",
+                  "    method: 'POST',",
+                  "    header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ captchaToken: '1x0000000000000000000000000000000AA' }) }",
+                  "}, function (err, res) {",
+                  "    if (!err && res.json().registrationToken) {",
+                  "        var tok = res.json().registrationToken;",
+                  "        pm.collectionVariables.set('registrationToken', tok);",
+                  "        pm.environment.set('registrationToken', tok);",
+                  "    }",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('registrationToken', '');",
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.accessToken) {",
+                  "    pm.collectionVariables.set('accessToken', jsonData.accessToken);",
+                  "    pm.environment.set('accessToken', jsonData.accessToken);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alice@example.com\",\n  \"password\": \"NewPassword@123\",\n  \"registrationToken\": \"{{registrationToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "5.4 Logout (Alice - Blacklists Token)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "logout"]
+            },
+            "description": "Blacklists Alice's JWT in Redis and clears refresh cookies."
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Observability & Actuator",
+      "description": "Direct Actuator /health and /prometheus endpoints for all 5 Spring Boot microservices plus Nginx route verification.",
+      "item": [
+        {
+          "name": "6.1 API Gateway - Actuator Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:7070/actuator/health",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "7070",
+              "path": ["actuator", "health"]
+            }
+          }
+        },
+        {
+          "name": "6.2 API Gateway - Prometheus Metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:7070/actuator/prometheus",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "7070",
+              "path": ["actuator", "prometheus"]
+            }
+          }
+        },
+        {
+          "name": "6.3 Auth Service - Actuator Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8082/actuator/health",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8082",
+              "path": ["actuator", "health"]
+            }
+          }
+        },
+        {
+          "name": "6.4 Auth Service - Prometheus Metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8082/actuator/prometheus",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8082",
+              "path": ["actuator", "prometheus"]
+            }
+          }
+        },
+        {
+          "name": "6.5 Core Service - Actuator Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8083/actuator/health",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8083",
+              "path": ["actuator", "health"]
+            }
+          }
+        },
+        {
+          "name": "6.6 Core Service - Prometheus Metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8083/actuator/prometheus",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8083",
+              "path": ["actuator", "prometheus"]
+            }
+          }
+        },
+        {
+          "name": "6.7 Notification Service - Actuator Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8084/actuator/health",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8084",
+              "path": ["actuator", "health"]
+            }
+          }
+        },
+        {
+          "name": "6.8 Notification Service - Prometheus Metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8084/actuator/prometheus",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8084",
+              "path": ["actuator", "prometheus"]
+            }
+          }
+        },
+        {
+          "name": "6.9 Eureka Service - Actuator Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8761/actuator/health",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8761",
+              "path": ["actuator", "health"]
+            }
+          }
+        },
+        {
+          "name": "6.10 Eureka Service - Prometheus Metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8761/actuator/prometheus",
+              "protocol": "http",
+              "host": ["localhost"],
+              "port": "8761",
+              "path": ["actuator", "prometheus"]
+            }
+          }
+        },
+        {
+          "name": "6.11 Nginx Reverse Proxy - Gateway Route Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{nginxUrl}}/api/gateway",
+              "host": ["{{nginxUrl}}"],
+              "path": ["api", "gateway"]
+            },
+            "description": "Verifies Nginx on port 8088 proxies traffic cleanly to API-GATEWAY-SERVICE on port 7070."
+          }
+        }
+      ]
+    }
+  ]
+}
